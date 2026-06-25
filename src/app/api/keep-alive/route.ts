@@ -12,9 +12,18 @@ export async function GET(req: Request) {
   const auth = req.headers.get("authorization");
   const url = new URL(req.url);
   const tokenFromQuery = url.searchParams.get("token");
-  const secret = process.env.KEEP_ALIVE_SECRET;
 
-  if (secret && auth !== `Bearer ${secret}` && tokenFromQuery !== secret) {
+  // Accept either our own KEEP_ALIVE_SECRET (query or Bearer) or Vercel's built-in
+  // CRON_SECRET (Vercel sends `Authorization: Bearer <CRON_SECRET>` on cron calls).
+  // If neither secret is configured, the endpoint is open (fine for a hobby project).
+  const keepAlive = process.env.KEEP_ALIVE_SECRET;
+  const cronSecret = process.env.CRON_SECRET;
+  const allowed =
+    (!keepAlive && !cronSecret) ||
+    (keepAlive && (auth === `Bearer ${keepAlive}` || tokenFromQuery === keepAlive)) ||
+    (cronSecret && auth === `Bearer ${cronSecret}`);
+
+  if (!allowed) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
