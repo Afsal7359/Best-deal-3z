@@ -1,0 +1,30 @@
+name: Supabase Keep-Alive
+
+# Free tier Supabase projects pause after ~7 days of no activity.
+# This runs every day and writes to the database so it never idles.
+# It hits Supabase REST directly, so it works even if the app isn't deployed.
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC daily
+  workflow_dispatch: {} # lets you run it manually from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase (write + read heartbeat)
+        run: |
+          echo "Updating heartbeat row..."
+          curl -sf -X PATCH \
+            "${SUPABASE_URL}/rest/v1/heartbeat?id=eq.1" \
+            -H "apikey: ${SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=representation" \
+            -d "{\"pinged_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+          echo ""
+          echo "Heartbeat updated. Supabase is awake."
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
